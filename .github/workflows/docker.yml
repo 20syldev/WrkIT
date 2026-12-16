@@ -7,7 +7,6 @@ on:
         # Only what goes into the image, so that atlas-update does not redeploy for nothing
         paths:
             - "src/**"
-            - "public/**"
             - "package.json"
             - "package-lock.json"
             - "tsconfig.json"

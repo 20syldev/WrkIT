@@ -2,7 +2,6 @@
 .github/
 dist/plugins/
 Dockerfile
-public/
 src/
 test/
 assets/

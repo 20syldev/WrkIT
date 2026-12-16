@@ -27,7 +27,6 @@ WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY package.json ./
-COPY public ./public
 USER node
 EXPOSE 4000
 ENTRYPOINT ["/usr/bin/tini","-s","--"]
