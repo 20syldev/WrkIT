@@ -1,5 +1,5 @@
 {
-    "version": "2.2.8",
+    "version": "3.0.0",
     "name": "wrkit",
     "description": "Self-hosted utility Discord bot powered by @moxon/api",
     "main": "dist/index.js",
