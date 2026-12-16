@@ -2,6 +2,7 @@
 dist/plugins/
 public/
 src/
+test/
 assets/
 .env
 .prettierrc
