@@ -1,0 +1,10 @@
+.github/
+dist/plugins/
+public/
+src/
+assets/
+.env
+.prettierrc
+eslint.config.js
+tsconfig.json
+*.tgz
