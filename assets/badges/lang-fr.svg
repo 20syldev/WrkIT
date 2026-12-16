@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="74" height="16" viewBox="0 0 74 16" role="img" aria-label="Français">
+<title>Français</title>
+<defs><linearGradient id="g-566fe3-3f55c4" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#566fe3"/><stop offset="1" stop-color="#3f55c4"/></linearGradient></defs>
+<rect x="0" y="0" width="74" height="16" rx="8" fill="url(#g-566fe3-3f55c4)"/>
+<g transform="translate(6 3) scale(0.4167)" color="#ffffff" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></g>
+<text x="20" y="11.6" fill="#ffffff" font-family="Verdana,DejaVu Sans,Geneva,sans-serif" font-weight="600" font-size="10" textLength="48">Français</text>
+</svg>
