@@ -1,0 +1,129 @@
+name: 20syldev/WrkIT docker image
+
+on:
+    push:
+        branches: ["master"]
+        # Only what goes into the image, so that atlas-update does not redeploy for nothing
+        paths:
+            - "src/**"
+            - "public/**"
+            - "package.json"
+            - "package-lock.json"
+            - "tsconfig.json"
+            - "Dockerfile"
+            - ".dockerignore"
+            - ".github/workflows/docker.yml"
+    workflow_dispatch:
+
+concurrency:
+    group: docker-${{ github.ref }}
+    cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+    verify:
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        permissions:
+            contents: read
+        steps:
+            - uses: actions/checkout@v7
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: 22
+                  cache: npm
+
+            - run: npm ci
+            - run: npm run lint
+            - run: npx prettier --check src/
+            - run: npm run build
+
+    image:
+        needs: verify
+        runs-on: ubuntu-latest
+        timeout-minutes: 20
+        permissions:
+            contents: read
+            packages: write
+        steps:
+            - uses: actions/checkout@v7
+
+            - uses: docker/setup-buildx-action@v4
+
+            - uses: docker/metadata-action@v6
+              id: meta
+              with:
+                  images: ghcr.io/${{ github.repository }}
+                  tags: |
+                      type=raw,value=master,enable=${{ github.ref == 'refs/heads/master' }}
+                      type=sha,prefix=sha-,format=short,enable=${{ github.ref == 'refs/heads/master' }}
+
+            - uses: docker/build-push-action@v7
+              with:
+                  context: .
+                  load: true
+                  tags: wrkit-smoke
+                  cache-from: type=gha
+                  cache-to: type=gha,mode=max
+
+            # No Discord here: every module is loaded as in production, then the web server is started alone
+            - name: Smoke test
+              run: |
+                  cat > "$RUNNER_TEMP/smoke.mjs" <<'JS'
+                  import { createLogger } from "@20syldev/logger.ts";
+                  await import("./dist/client.js");
+                  await import("./dist/commands/index.js");
+                  await import("./dist/events/ready.js");
+                  const { createServer } = await import("./dist/server.js");
+                  createServer(createLogger().group("express")).listen(4000);
+                  JS
+                  vars=""
+                  for name in CLIENT_ID TOKEN GUILD_ID ROLE_SLAM ROLE_SISR PLANNING_SLAM PLANNING_SISR; do
+                    vars="$vars -e $name=smoke"
+                  done
+                  # shellcheck disable=SC2086
+                  docker run -d --name smoke --read-only --cap-drop ALL --security-opt no-new-privileges \
+                    -p 127.0.0.1:4000:4000 $vars -v "$RUNNER_TEMP/smoke.mjs:/app/smoke.mjs:ro" wrkit-smoke node smoke.mjs
+
+                  for _ in $(seq 1 30); do
+                    curl -fsS http://127.0.0.1:4000/ >/dev/null 2>&1 && break
+                    sleep 1
+                  done
+                  curl -fsS http://127.0.0.1:4000/ | grep -q 'WrkIT est en ligne'
+                  curl -fsS -o /dev/null http://127.0.0.1:4000/src/wrkit.png
+
+                  hour="$(docker exec smoke node -e 'console.log(new Date(2026, 6, 14, 12).toISOString())')"
+                  [ "$hour" = "2026-07-14T10:00:00.000Z" ] || { echo "Wrong time zone: $hour"; exit 1; }
+                  [ "$(docker exec smoke id -u)" != 0 ]
+
+                  start="$(date +%s)"
+                  docker stop smoke >/dev/null
+                  [ "$(( $(date +%s) - start ))" -lt 8 ] || { echo "Slow stop, SIGTERM is not forwarded"; exit 1; }
+
+            - name: Smoke test logs
+              if: failure()
+              run: docker logs smoke || true
+
+            - name: Remove the smoke container
+              if: always()
+              run: docker rm -f smoke || true
+
+            - uses: docker/login-action@v4
+              if: steps.meta.outputs.tags != ''
+              with:
+                  registry: ghcr.io
+                  username: ${{ github.actor }}
+                  password: ${{ secrets.GITHUB_TOKEN }}
+
+            - uses: docker/build-push-action@v7
+              if: steps.meta.outputs.tags != ''
+              with:
+                  context: .
+                  platforms: linux/amd64
+                  push: true
+                  tags: ${{ steps.meta.outputs.tags }}
+                  labels: ${{ steps.meta.outputs.labels }}
+                  provenance: false
+                  cache-from: type=gha
+                  cache-to: type=gha,mode=max
