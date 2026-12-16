@@ -1,58 +1,70 @@
-name: 20syldev/WrkIT package publish
+name: wrkit package publish
 
 on:
-  release:
-    types: [published]
-  workflow_dispatch:
+    release:
+        types: [published]
+    workflow_dispatch:
 
 jobs:
-  verify:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: npm
+    verify:
+        runs-on: ubuntu-latest
+        permissions:
+            contents: read
+        steps:
+            - uses: actions/checkout@v7
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: 24
+                  cache: npm
 
-      - run: npm ci
-      - run: npm run lint
-      - run: npx prettier --check src/
-      - run: npm run build
+            - run: npm ci
+            - run: npm run lint
+            - run: npx prettier --check src/ test/
+            - run: npm run build
+            - run: npm test
 
-  publish-npm:
-    needs: verify
-    runs-on: ubuntu-latest
-    permissions:
-      id-token: write
-      contents: read
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          registry-url: https://registry.npmjs.org/
-          cache: npm
+    publish-npm:
+        needs: verify
+        runs-on: ubuntu-latest
+        permissions:
+            id-token: write
+            contents: read
+        steps:
+            - uses: actions/checkout@v7
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: 24
+                  registry-url: https://registry.npmjs.org/
+                  cache: npm
 
-      # Node 22 ships npm 10.x, trusted publishing needs npm >= 11.5.1
-      - run: npm install -g npm@^11
-      - run: npm --version
+            - run: npm --version
 
-      - run: npm ci
+            - run: npm ci
 
-      # Guard against publishing a tag that does not match package.json
-      - run: |
-          case "$GITHUB_REF" in
-            refs/tags/*) ;;
-            *) echo "Refusing to publish from $GITHUB_REF; run this on a tag."; exit 1 ;;
-          esac
-          tag="${GITHUB_REF_NAME#v}"
-          pkg="$(node -p "require('./package.json').version")"
-          [ "$tag" = "$pkg" ] || { echo "Tag $tag != package.json $pkg"; exit 1; }
+            # Guard against publishing a tag that does not match package.json
+            - run: |
+                  case "$GITHUB_REF" in
+                    refs/tags/*) ;;
+                    *) echo "Refusing to publish from $GITHUB_REF; run this on a tag."; exit 1 ;;
+                  esac
+                  tag="${GITHUB_REF_NAME#v}"
+                  pkg="$(node -p "require('./package.json').version")"
+                  [ "$tag" = "$pkg" ] || { echo "Tag $tag != package.json $pkg"; exit 1; }
 
-      # dist/ is gitignored and there is no prepare script, build before publishing
-      - run: npm run build
+            # dist/ is gitignored and there is no prepare script, build before publishing
+            - run: npm run build
 
-      - run: npm stage publish --provenance
+            # Skip a version already on npm, such as the first one published by hand
+            - id: registry
+              run: |
+                  name="$(node -p "require('./package.json').name")"
+                  version="$(node -p "require('./package.json').version")"
+                  if [ -n "$(npm view "$name@$version" version 2>/dev/null)" ]; then
+                    echo "published=true" >> "$GITHUB_OUTPUT"
+                    echo "$name@$version is already on npm: nothing to publish." >> "$GITHUB_STEP_SUMMARY"
+                  else
+                    echo "published=false" >> "$GITHUB_OUTPUT"
+                  fi
+
+            - if: steps.registry.outputs.published != 'true'
+              run: npm stage publish --provenance
