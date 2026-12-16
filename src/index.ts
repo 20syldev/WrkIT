@@ -3,7 +3,7 @@ import { REST, Routes } from "discord.js";
 import { createLogger } from "@20syldev/logger.ts";
 import { client } from "./client.js";
 import { createServer } from "./server.js";
-import { commands, commandData } from "./commands/index.js";
+import { commands, commandData, globalCommandData } from "./commands/index.js";
 import { onReady } from "./events/ready.js";
 
 // Logger
@@ -14,11 +14,14 @@ const commandLog = logger.group("commands");
 
 // Enregistrement des commandes slash
 const rest = new REST({ version: "10" }).setToken(env.TOKEN);
+const route = env.GUILD_ID
+    ? Routes.applicationGuildCommands(env.CLIENT_ID, env.GUILD_ID)
+    : Routes.applicationCommands(env.CLIENT_ID);
 
 (async () => {
     try {
         discordLog.log({ method: "PUT", url: "/commands", status: 102 });
-        await rest.put(Routes.applicationGuildCommands(env.CLIENT_ID, env.GUILD_ID), { body: commandData });
+        await rest.put(route, { body: env.GUILD_ID ? commandData : globalCommandData });
         discordLog.log({ method: "PUT", url: "/commands", status: 200 });
     } catch {
         discordLog.log({ method: "PUT", url: "/commands", status: 500 });
