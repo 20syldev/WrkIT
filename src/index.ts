@@ -54,6 +54,6 @@ client.on("interactionCreate", async (interaction) => {
 // Connexion
 client.login(env.TOKEN);
 
-const app = createServer(expressLog);
+const app = await createServer(expressLog);
 const port = Number(env.PORT) || 4000;
 app.listen(port, () => expressLog.log({ method: "GET", url: "/", status: 200 }));
